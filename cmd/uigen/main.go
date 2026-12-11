@@ -40,9 +40,12 @@ type ModifierInfo struct {
 
 var knownContainerWidgets = map[string]bool{
 	"Column": true, "Row": true, "Box": true, "Card": true, "Scroll": true,
-	"Stack": true, "Grid": true, "Wrap": true, "Center": true, "ScrollArea": true,
-	"Panel": true, "Group": true, "Toolbar": true, "Sidebar": true, "Header": true,
-	"Footer": true, "Popover": true, "Tooltip": true, "ButtonBase": true,
+	"ScrollView": true, "ZStack": true, "Form": true, "Accordion": true,
+	"AccordionItem": true, "CheckboxGroup": true, "RadioGroup": true,
+	"SidebarSection": true, "Stack": true, "Grid": true, "Wrap": true,
+	"Center": true, "ScrollArea": true, "Panel": true, "Group": true,
+	"Toolbar": true, "Sidebar": true, "Header": true, "Footer": true,
+	"Popover": true, "Tooltip": true, "ButtonBase": true,
 }
 
 var skipWidgets = map[string]bool{

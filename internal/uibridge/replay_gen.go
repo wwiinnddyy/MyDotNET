@@ -667,6 +667,7 @@ func (b *Bridge) replayGeneratedWidget(op uint16, viewID uint32, stateKey string
 			id := clickHandlerID
 			el.OnClick(func() { b.emitClick(viewID, id) })
 		}
+		el.Children(func() { b.replayChildren(viewID, r) })
 		return true
 	case 25: // SearchField
 		csVal := r.readString()
@@ -845,6 +846,7 @@ func (b *Bridge) replayGeneratedWidget(op uint16, viewID uint32, stateKey string
 			id := clickHandlerID
 			el.OnClick(func() { b.emitClick(viewID, id) })
 		}
+		el.Children(func() { b.replayChildren(viewID, r) })
 		return true
 	default:
 		return false

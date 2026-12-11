@@ -1624,10 +1624,10 @@ public sealed class Row : ContainerNode
     }
 }
 
-public sealed class ScrollView : ViewNode
+public sealed class ScrollView : ContainerNode
 {
     public override ushort Opcode => GeneratedWidgetOp.ScrollView;
-    internal override bool HasChildrenFlag => false;
+    internal override bool HasChildrenFlag => true;
     public ScrollView(string? key = null)
     {
         if (!string.IsNullOrEmpty(key)) this.Key(key);
@@ -1963,10 +1963,10 @@ public sealed class Toolbar : ContainerNode
     }
 }
 
-public sealed class ZStack : ViewNode
+public sealed class ZStack : ContainerNode
 {
     public override ushort Opcode => GeneratedWidgetOp.ZStack;
-    internal override bool HasChildrenFlag => false;
+    internal override bool HasChildrenFlag => true;
     public ZStack(string? key = null)
     {
         if (!string.IsNullOrEmpty(key)) this.Key(key);

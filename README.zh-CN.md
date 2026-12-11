@@ -142,14 +142,16 @@ public partial class CounterView : ViewComponent
   - **Windows（`win-x64`）**：Phase 1 已完整跑通（支持 `hostfxr.dll` JIT 模式与 Native AOT 共享 DLL）。
   - **macOS / Linux**：规划于 Phase 2 补齐 `dlopen` / `libhostfxr.{dylib,so}` 加载器。
 
-### 构建并运行双语混编示例
+### 构建并运行示例应用
 
 ```powershell
-# JIT 模式运行（通过 hostfxr 拉起 .NET 11 CoreCLR）
-go run ./cmd/mydotnet run --mode jit
+# 运行 Native UI 组件展示厅 Gallery（通过 mydotnet.json 自动增量构建 .NET 11）
+go run ./examples/gallery            # JIT 模式（默认 devMode）
+go run ./examples/gallery -mode aot  # Native AOT 模式（约 1 MB 原生 DLL）
 
-# Native AOT 模式运行（约 1.03 MB 原生 DLL，零 .NET 运行时依赖）
-go run ./cmd/mydotnet run --mode aot
+# 运行双语混编 Counter 示例
+go run ./examples/counter-hybrid
+go run ./examples/counter-hybrid -mode aot
 ```
 
 ### 运行双模式端到端集成测试

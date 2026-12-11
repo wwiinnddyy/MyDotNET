@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <IsAotCompatible>true</IsAotCompatible>
+    <StripSymbols>true</StripSymbols>
+    <PublishAot Condition="'$(MyDotNetMode)' == 'aot'">true</PublishAot>
+    <NativeLib Condition="'$(MyDotNetMode)' == 'aot'">Shared</NativeLib>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\dotnet\src\MyDotNET.Core\MyDotNET.Core.csproj" />
+    <ProjectReference Include="..\..\..\..\dotnet\src\MyDotNET.UI\MyDotNET.UI.csproj" />
+    <ProjectReference Include="..\..\..\..\dotnet\src\MyDotNET.Generators\MyDotNET.Generators.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

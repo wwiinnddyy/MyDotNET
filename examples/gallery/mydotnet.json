@@ -1,0 +1,8 @@
+{
+  "name": "GalleryApp",
+  "project": "./dotnet/GalleryApp/GalleryApp.csproj",
+  "entry": "GalleryApp.NativeEntry, GalleryApp",
+  "devMode": "jit",
+  "releaseMode": "aot",
+  "targetFramework": "net11.0"
+}

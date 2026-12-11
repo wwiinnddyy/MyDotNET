@@ -142,14 +142,16 @@ public partial class CounterView : ViewComponent
   - **Windows (`win-x64`)**: Fully supported in Phase 1 (both JIT via `hostfxr.dll` and Native AOT shared DLL).
   - **macOS / Linux**: Planned in Phase 2 (adding `dlopen` / `libhostfxr.{dylib,so}` loader counterparts).
 
-### Build & Run the Hybrid Counter Example
+### Build & Run the Examples
 
 ```powershell
-# Run in JIT mode (.NET 11 CoreCLR via hostfxr)
-go run ./cmd/mydotnet run --mode jit
+# Run the Native UI Component Gallery (auto-builds .NET 11 via mydotnet.json)
+go run ./examples/gallery            # JIT mode (default devMode)
+go run ./examples/gallery -mode aot  # Native AOT mode (~1 MB native DLL)
 
-# Run in Native AOT mode (~1.03 MB native DLL, zero .NET runtime dependency)
-go run ./cmd/mydotnet run --mode aot
+# Run the Hybrid Counter example
+go run ./examples/counter-hybrid
+go run ./examples/counter-hybrid -mode aot
 ```
 
 ### Run End-to-End Integration Tests (Both Runtimes)
