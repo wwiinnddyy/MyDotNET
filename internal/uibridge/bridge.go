@@ -6,6 +6,7 @@ import (
 	"math"
 	"sync"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/wwiinnddyy/MyDotNET/internal/abi"
 )
@@ -19,48 +20,55 @@ const (
 )
 
 // SlotRenderer renders a native Go mygo/ui component mounted inside a C# GoSlot.
-type SlotRenderer func(c *ui.Context, props string)
+type SlotRenderer func(props string)
 
-// Go-hosted local form states (preserves 0-latency typing/IME and smooth dragging).
-type textState struct{ val, lastCS string }
-type boolState struct{ val, lastCS bool }
-type floatState struct{ val, lastCS float32 }
-type intState struct{ val, lastCS int }
+type textSignalState struct {
+	sig    *ui.Signal[string]
+	lastCS string
+}
+type boolSignalState struct {
+	sig    *ui.Signal[bool]
+	lastCS bool
+}
+type floatSignalState struct {
+	sig    *ui.Signal[float64]
+	lastCS float64
+}
+type intSignalState struct {
+	sig    *ui.Signal[int]
+	lastCS int
+}
 
-// Bridge replays C# Command Buffers onto MyGo Native GPU UI and returns events to .NET.
+// Bridge replays C# Command Buffers onto MyGo's reactive Native GPU UI and returns events to .NET.
 type Bridge struct {
 	host *abi.Host
 
-	mu      sync.RWMutex
-	slots   map[string]SlotRenderer
-	cached  map[uint32][]byte
-	lastCtx *ui.Context
+	mu     sync.RWMutex
+	slots  map[string]SlotRenderer
+	cached map[uint32][]byte
+	revs   map[uint32]*ui.Signal[int]
 
-	// Per-widget local state tables keyed by stable key / path
-	textStates  map[string]*textState
-	boolStates  map[string]*boolState
-	floatStates map[string]*floatState
-	intStates   map[string]*intState
-	nodeSeq     int
+	// Per-widget Go-hosted Signals (0-latency IME typing & smooth dragging)
+	textSigs  map[string]*textSignalState
+	boolSigs  map[string]*boolSignalState
+	floatSigs map[string]*floatSignalState
+	intSigs   map[string]*intSignalState
+	nodeSeq   int
 }
 
 func NewBridge(host *abi.Host) *Bridge {
 	b := &Bridge{
-		host:        host,
-		slots:       make(map[string]SlotRenderer),
-		cached:      make(map[uint32][]byte),
-		textStates:  make(map[string]*textState),
-		boolStates:  make(map[string]*boolState),
-		floatStates: make(map[string]*floatState),
-		intStates:   make(map[string]*intState),
+		host:      host,
+		slots:     make(map[string]SlotRenderer),
+		cached:    make(map[uint32][]byte),
+		revs:      make(map[uint32]*ui.Signal[int]),
+		textSigs:  make(map[string]*textSignalState),
+		boolSigs:  make(map[string]*boolSignalState),
+		floatSigs: make(map[string]*floatSignalState),
+		intSigs:   make(map[string]*intSignalState),
 	}
 	host.SetInvalidateHandler(func() {
-		b.mu.RLock()
-		c := b.lastCtx
-		b.mu.RUnlock()
-		if c != nil {
-			c.Invalidate()
-		}
+		b.bumpAllRevs()
 	})
 	return b
 }
@@ -74,21 +82,61 @@ func (b *Bridge) RegisterGoSlot(name string, fn SlotRenderer) {
 
 // View returns a *ui.Content ready to be passed directly to mygo.WindowOptions.Content.
 func (b *Bridge) View(viewID uint32) *ui.Content {
-	return ui.View(func(c *ui.Context) {
-		b.RenderView(c, viewID)
+	return ui.View(func() {
+		b.RenderView(viewID)
 	})
 }
 
-// RenderView mounts and replays a C# ViewComponent inside any Go mygo/ui view.
-func (b *Bridge) RenderView(c *ui.Context, viewID uint32) {
+// RenderView mounts a reactive C# ViewComponent inside any Go mygo/ui view.
+// Static frames incur zero replay overhead thanks to ui.Dynamic + ui.Signal.
+func (b *Bridge) RenderView(viewID uint32) {
+	rev := b.getOrCreateRev(viewID)
+	ui.Dynamic(func() {
+		_ = rev.Get()
+		b.replayCurrent(viewID)
+	})
+}
+
+func (b *Bridge) getOrCreateRev(viewID uint32) *ui.Signal[int] {
 	b.mu.Lock()
-	b.lastCtx = c
+	defer b.mu.Unlock()
+	if s, ok := b.revs[viewID]; ok {
+		return s
+	}
+	s := ui.NewSignal(0)
+	b.revs[viewID] = s
+	return s
+}
+
+func (b *Bridge) bumpRev(viewID uint32) {
+	b.mu.RLock()
+	s := b.revs[viewID]
+	b.mu.RUnlock()
+	if s != nil {
+		s.Update(func(v int) int { return v + 1 })
+	}
+}
+
+func (b *Bridge) bumpAllRevs() {
+	b.mu.RLock()
+	list := make([]*ui.Signal[int], 0, len(b.revs))
+	for _, s := range b.revs {
+		list = append(list, s)
+	}
+	b.mu.RUnlock()
+	for _, s := range list {
+		s.Update(func(v int) int { return v + 1 })
+	}
+}
+
+func (b *Bridge) replayCurrent(viewID uint32) {
+	b.mu.RLock()
 	prev := b.cached[viewID]
-	b.mu.Unlock()
+	b.mu.RUnlock()
 
 	buf, rebuilt, err := b.host.Render(viewID, prev == nil)
 	if err != nil {
-		ui.Text(c, "MyDotNET Render Error: "+err.Error())
+		ui.Text("MyDotNET Render Error: " + err.Error())
 		return
 	}
 	if rebuilt {
@@ -103,25 +151,19 @@ func (b *Bridge) RenderView(c *ui.Context, viewID uint32) {
 
 	b.nodeSeq = 0
 	r := &cmdReader{buf: prev}
-	var events []byte
-	b.replayNode(c, r, &events)
-
-	if len(events) > 0 {
-		_ = b.host.DispatchEvents(viewID, events)
-		c.Invalidate()
-	}
+	b.replayNode(viewID, r)
 }
 
-func (b *Bridge) replayChildren(c *ui.Context, r *cmdReader, events *[]byte) {
+func (b *Bridge) replayChildren(viewID uint32, r *cmdReader) {
 	for r.hasMore() && r.peekU16() != opEndChildren {
-		b.replayNode(c, r, events)
+		b.replayNode(viewID, r)
 	}
 	if r.hasMore() {
 		r.readU16() // consume opEndChildren
 	}
 }
 
-func (b *Bridge) replayNode(c *ui.Context, r *cmdReader, events *[]byte) {
+func (b *Bridge) replayNode(viewID uint32, r *cmdReader) {
 	if !r.hasMore() {
 		return
 	}
@@ -150,7 +192,6 @@ func (b *Bridge) replayNode(c *ui.Context, r *cmdReader, events *[]byte) {
 		changeHandlerID = r.readU32()
 	}
 
-	// Capture framed modifier sub-slice (zero-copy) and apply after widget creation
 	modCount := int(r.readU16())
 	modByteLen := int(r.readI32())
 	var modSlice []byte
@@ -171,11 +212,6 @@ func (b *Bridge) replayNode(c *ui.Context, r *cmdReader, events *[]byte) {
 		return el
 	}
 
-	nodeCtx := c
-	if key != "" {
-		nodeCtx = c.Key(key)
-	}
-
 	if op == opGoSlot {
 		slotName := r.readString()
 		props := r.readString()
@@ -183,87 +219,129 @@ func (b *Bridge) replayNode(c *ui.Context, r *cmdReader, events *[]byte) {
 		slotFn := b.slots[slotName]
 		b.mu.RUnlock()
 		if slotFn != nil {
-			slotFn(nodeCtx, props)
+			slotFn(props)
 		}
 		return
 	}
 
-	el, ok := b.replayGeneratedWidget(op, c, nodeCtx, stateKey, changeKind, changeHandlerID, hasChange, r, applyMods, events)
-	if ok && hasClick && el.Clicked() {
-		appendClickEvent(events, clickHandlerID)
-	}
+	b.replayGeneratedWidget(op, viewID, stateKey, hasClick, clickHandlerID, changeKind, changeHandlerID, hasChange, r, applyMods)
 }
 
-func (b *Bridge) syncTextState(key, csVal string) *textState {
-	st, ok := b.textStates[key]
-	if !ok {
-		st = &textState{val: csVal, lastCS: csVal}
-		b.textStates[key] = st
-		return st
-	}
-	if csVal != st.lastCS {
-		st.val = csVal
-		st.lastCS = csVal
-	}
-	return st
-}
-
-func (b *Bridge) syncBoolState(key string, csVal bool) *boolState {
-	st, ok := b.boolStates[key]
-	if !ok {
-		st = &boolState{val: csVal, lastCS: csVal}
-		b.boolStates[key] = st
-		return st
-	}
-	if csVal != st.lastCS {
-		st.val = csVal
-		st.lastCS = csVal
-	}
-	return st
-}
-
-func (b *Bridge) syncFloatState(key string, csVal float32) *floatState {
-	st, ok := b.floatStates[key]
-	if !ok {
-		st = &floatState{val: csVal, lastCS: csVal}
-		b.floatStates[key] = st
-		return st
-	}
-	if csVal != st.lastCS {
-		st.val = csVal
-		st.lastCS = csVal
-	}
-	return st
-}
-
-func (b *Bridge) syncIntState(key string, csVal int) *intState {
-	st, ok := b.intStates[key]
-	if !ok {
-		st = &intState{val: csVal, lastCS: csVal}
-		b.intStates[key] = st
-		return st
-	}
-	if csVal != st.lastCS {
-		st.val = csVal
-		st.lastCS = csVal
-	}
-	return st
-}
-
-func unpackColor(v uint32) ui.Color {
-	return ui.Color{
-		R: byte(v & 0xFF),
-		G: byte((v >> 8) & 0xFF),
-		B: byte((v >> 16) & 0xFF),
-		A: byte((v >> 24) & 0xFF),
-	}
-}
-
-func appendClickEvent(events *[]byte, handlerID uint32) {
+func (b *Bridge) emitClick(viewID, handlerID uint32) {
 	var rec [5]byte
 	rec[0] = eventClick
 	binary.LittleEndian.PutUint32(rec[1:5], handlerID)
-	*events = append(*events, rec[:]...)
+	_ = b.host.DispatchEvents(viewID, rec[:])
+	b.bumpRev(viewID)
+}
+
+func (b *Bridge) syncTextSignal(viewID uint32, key, csVal string, hasChange bool, handlerID uint32) *ui.Signal[string] {
+	st, ok := b.textSigs[key]
+	if !ok {
+		st = &textSignalState{sig: ui.NewSignal(csVal), lastCS: csVal}
+		b.textSigs[key] = st
+	} else if csVal != st.lastCS {
+		st.lastCS = csVal
+		st.sig.Set(csVal)
+	}
+	if hasChange {
+		sig := st.sig
+		ui.Effect(func() {
+			v := sig.Get()
+			if v != st.lastCS {
+				st.lastCS = v
+				var ev []byte
+				appendStringEvent(&ev, handlerID, v)
+				_ = b.host.DispatchEvents(viewID, ev)
+				b.bumpRev(viewID)
+			}
+		})
+	}
+	return st.sig
+}
+
+func (b *Bridge) syncBoolSignal(viewID uint32, key string, csVal bool, hasChange bool, handlerID uint32) *ui.Signal[bool] {
+	st, ok := b.boolSigs[key]
+	if !ok {
+		st = &boolSignalState{sig: ui.NewSignal(csVal), lastCS: csVal}
+		b.boolSigs[key] = st
+	} else if csVal != st.lastCS {
+		st.lastCS = csVal
+		st.sig.Set(csVal)
+	}
+	if hasChange {
+		sig := st.sig
+		ui.Effect(func() {
+			v := sig.Get()
+			if v != st.lastCS {
+				st.lastCS = v
+				var ev []byte
+				appendBoolEvent(&ev, handlerID, v)
+				_ = b.host.DispatchEvents(viewID, ev)
+				b.bumpRev(viewID)
+			}
+		})
+	}
+	return st.sig
+}
+
+func (b *Bridge) syncFloatSignal(viewID uint32, key string, csVal float64, hasChange bool, handlerID uint32) *ui.Signal[float64] {
+	st, ok := b.floatSigs[key]
+	if !ok {
+		st = &floatSignalState{sig: ui.NewSignal(csVal), lastCS: csVal}
+		b.floatSigs[key] = st
+	} else if csVal != st.lastCS {
+		st.lastCS = csVal
+		st.sig.Set(csVal)
+	}
+	if hasChange {
+		sig := st.sig
+		ui.Effect(func() {
+			v := sig.Get()
+			if v != st.lastCS {
+				st.lastCS = v
+				var ev []byte
+				appendFloatEvent(&ev, handlerID, float32(v))
+				_ = b.host.DispatchEvents(viewID, ev)
+				b.bumpRev(viewID)
+			}
+		})
+	}
+	return st.sig
+}
+
+func (b *Bridge) syncIntSignal(viewID uint32, key string, csVal int, hasChange bool, handlerID uint32) *ui.Signal[int] {
+	st, ok := b.intSigs[key]
+	if !ok {
+		st = &intSignalState{sig: ui.NewSignal(csVal), lastCS: csVal}
+		b.intSigs[key] = st
+	} else if csVal != st.lastCS {
+		st.lastCS = csVal
+		st.sig.Set(csVal)
+	}
+	if hasChange {
+		sig := st.sig
+		ui.Effect(func() {
+			v := sig.Get()
+			if v != st.lastCS {
+				st.lastCS = v
+				var ev []byte
+				appendIntEvent(&ev, handlerID, v)
+				_ = b.host.DispatchEvents(viewID, ev)
+				b.bumpRev(viewID)
+			}
+		})
+	}
+	return st.sig
+}
+
+func unpackColor(v uint32) style.Color {
+	return style.RGBA(
+		byte(v&0xFF),
+		byte((v>>8)&0xFF),
+		byte((v>>16)&0xFF),
+		float32(byte((v>>24)&0xFF))/255.0,
+	)
 }
 
 func appendStringEvent(events *[]byte, handlerID uint32, s string) {

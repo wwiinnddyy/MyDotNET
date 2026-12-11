@@ -108,3 +108,6 @@ c:\git\mygo!!!!!\mydotnet\
   - 新增 `mydotnet.json` 清单与 `mydotnet.LoadManifest`（`//go:embed` 零硬编码路径 + 开发期时间戳增量 `AutoBuild` + 环境变量 `MYDOTNET_MODE`/`MYDOTNET_AUTOBUILD` 覆盖）。
   - 新增 `mydotnet.StageManifest` 与 `cmd/mydotnet stage`，将 `.NET 11` 产物增量同步至 MyGo 原生资源目录 `resources/<goos>-<goarch>/mydotnet/<name>/`，实现与 `mygo build` 零配置打包集成。
   - `examples/counter-hybrid` 全量迁移至 `mydotnet.json`，JIT（0.20s）、Native AOT（0.02s）与 `StageManifest`（0.02s）端到端测试全绿。
+- **2026-12-11**：同步跟进远程主线 `github.com/egoist/mygo@v1.0.0-beta.11.0.20261211072930-c4e4f37e9c2d`（移除本地 `replace`）：
+  - 全面适配新版 `mygo/ui` + `mygo/style` 细粒度响应式保留树架构（`ui.View(func())`、`ui.Dynamic`、`ui.NewSignal`、`ui.Effect`、`style.Attr`）。
+  - 升级 `cmd/uigen` 自动通过 `go list` 解析 `go.mod` 依赖路径，双包扫描生成 **43 个原生组件** 与 **148 个样式/布局修饰符**，双模式端到端测试全部通过。

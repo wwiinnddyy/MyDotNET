@@ -7,6 +7,7 @@ import (
 	"log"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	mydotnet "github.com/wwiinnddyy/MyDotNET"
 )
@@ -48,9 +49,9 @@ func main() {
 	log.Printf("Connected to .NET backend: %s", info)
 
 	// Register a native Go mygo/ui component embedded inside C#'s CounterView
-	rt.Slot("go-badge", func(c *ui.Context, props string) {
-		ui.Row(c).Gap(6).Children(func() {
-			ui.Text(c, fmt.Sprintf("[Go Native Slot] %s", props)).FontSize(12).Bold()
+	rt.Slot("go-badge", func(props string) {
+		ui.Row().Style(style.Gap(6)).Children(func() {
+			ui.Text(fmt.Sprintf("[Go Native Slot] %s", props)).Style(style.Of(style.FontSize(12), style.FontWeight(style.Bold)))
 		})
 	})
 

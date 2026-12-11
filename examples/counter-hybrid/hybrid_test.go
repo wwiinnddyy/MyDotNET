@@ -94,24 +94,24 @@ func TestHybridEndToEnd(t *testing.T) {
 
 	// 8. Verify rt.Mount replays all generated widgets onto real mygo/ui Tester
 	var slotProps string
-	rt.Slot("go-badge", func(c *ui.Context, props string) {
+	rt.Slot("go-badge", func(props string) {
 		slotProps = props
-		ui.Text(c, "[Go Native Slot] "+props)
+		ui.Text("[Go Native Slot] " + props)
 	})
 
-	tester := ui.NewTester(func(c *ui.Context) {
-		rt.Mount(c, 1)
+	tester := ui.NewTester(func() {
+		rt.Mount(1)
 	}, 460, 420)
 	tester.Frame()
 	if slotProps != "count=1;note=MyDotNET Phase 2B" {
 		t.Fatalf("expected GoSlot to render with props %q, got %q", "count=1;note=MyDotNET Phase 2B", slotProps)
 	}
 
-	// 9. Toggle Checkbox (bool handlerId = 0 -> false) -> GoSlot should hide
+	// 9. Toggle Checkbox (bool handlerId = 0 -> false) -> GoInvalidateUI auto-rebuilds reactive ui.Dynamic and hides GoSlot
 	if err := rt.DispatchEventsRaw(1, boolChangeEventBytes(0, false)); err != nil {
 		t.Fatalf("DispatchEventsRaw(checkbox): %v", err)
 	}
-	buf5, rebuilt5, err := rt.RenderRaw(1, false)
+	buf5, rebuilt5, err := rt.RenderRaw(1, true)
 	if err != nil || !rebuilt5 || !bytes.Contains(buf5, []byte("Go Native Slot hidden")) {
 		t.Fatalf("expected GoSlot to hide after checkbox toggled off")
 	}

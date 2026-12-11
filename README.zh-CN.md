@@ -137,7 +137,7 @@ public partial class CounterView : ViewComponent
 ### 环境要求
 - **Go**：`1.27.3+`
 - **.NET SDK**：`.NET 11`（`11.0.100+`）
-- **MyGo**：与本仓库同级存放于 `../mygo`（通过 `go.mod` 中的 `replace` 引用）
+- **MyGo**：通过 Go Modules 自动拉取远程最新主线版本（`github.com/egoist/mygo` 细粒度响应式 UI + `mygo/style`）
 - **平台支持现状**：
   - **Windows（`win-x64`）**：Phase 1 已完整跑通（支持 `hostfxr.dll` JIT 模式与 Native AOT 共享 DLL）。
   - **macOS / Linux**：规划于 Phase 2 补齐 `dlopen` / `libhostfxr.{dylib,so}` 加载器。

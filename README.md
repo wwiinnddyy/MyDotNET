@@ -137,7 +137,7 @@ public partial class CounterView : ViewComponent
 ### Prerequisites
 - **Go**: `1.27.3+`
 - **.NET SDK**: `.NET 11` (`11.0.100+`)
-- **MyGo**: Cloned alongside this repository at `../mygo` (referenced via `replace` in `go.mod`)
+- **MyGo**: Resolved automatically via Go modules (`github.com/egoist/mygo` latest mainline reactive UI + `mygo/style`)
 - **Platform Support**:
   - **Windows (`win-x64`)**: Fully supported in Phase 1 (both JIT via `hostfxr.dll` and Native AOT shared DLL).
   - **macOS / Linux**: Planned in Phase 2 (adding `dlopen` / `libhostfxr.{dylib,so}` loader counterparts).

@@ -10,7 +10,7 @@
 //		EntryTypeName:     "MyApp.NativeEntry, MyApp",
 //	})
 //	rt.Handle(1001, myGoService)
-//	rt.Slot("go-badge", func(c *ui.Context, props string) { ... })
+//	rt.Slot("go-badge", func(props string) { ... })
 //	mygo.NewWindow(mygo.WindowOptions{Content: rt.View(1)})
 package mydotnet
 
@@ -79,8 +79,8 @@ func (r *Runtime) View(viewID uint32) *ui.Content {
 }
 
 // Mount renders a C# ViewComponent inline inside any native Go mygo/ui view function.
-func (r *Runtime) Mount(c *ui.Context, viewID uint32) {
-	r.bridge.RenderView(c, viewID)
+func (r *Runtime) Mount(viewID uint32) {
+	r.bridge.RenderView(viewID)
 }
 
 // RenderRaw exposes the raw Command Buffer render step (useful for testing/diagnostics).
