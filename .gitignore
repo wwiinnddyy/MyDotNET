@@ -1,0 +1,17 @@
+# Build outputs
+bin/
+obj/
+dist/
+*.exe
+*.dll
+*.dylib
+*.so
+*.pdb
+*.lib
+*.exp
+
+# IDE
+.vs/
+.idea/
+*.user
+*.suo
