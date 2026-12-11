@@ -104,3 +104,7 @@ c:\git\mygo!!!!!\mydotnet\
   - Go AST 绑定生成器 `cmd/uigen`：扫描 `mygo/ui` 自动生成 **50 个原生组件**、**223 个样式/布局修饰符**、**15 个强类型枚举**（`UiGenerated.g.cs` + `replay_gen.go`）。
   - Go 侧本地表单状态表 + 受控回调：打通 `TextInput`（IME 本地托管 `OnChange(string)`）、`Checkbox`（`OnChange(bool)`）、`Divider`、`Badge` 与 `UiTheme`。
   - **JIT**（0.13s）与 **Native AOT**（0.04s）端到端测试均 0 警告 0 错误通过。
+- **2026-12-11**：完成 **Phase 2B** 落地（零修改 `../mygo` 的 MyGo 构建流深度集成）：
+  - 新增 `mydotnet.json` 清单与 `mydotnet.LoadManifest`（`//go:embed` 零硬编码路径 + 开发期时间戳增量 `AutoBuild` + 环境变量 `MYDOTNET_MODE`/`MYDOTNET_AUTOBUILD` 覆盖）。
+  - 新增 `mydotnet.StageManifest` 与 `cmd/mydotnet stage`，将 `.NET 11` 产物增量同步至 MyGo 原生资源目录 `resources/<goos>-<goarch>/mydotnet/<name>/`，实现与 `mygo build` 零配置打包集成。
+  - `examples/counter-hybrid` 全量迁移至 `mydotnet.json`，JIT（0.20s）、Native AOT（0.02s）与 `StageManifest`（0.02s）端到端测试全绿。

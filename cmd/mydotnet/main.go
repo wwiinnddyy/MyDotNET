@@ -7,6 +7,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+
+	mydotnet "github.com/wwiinnddyy/MyDotNET"
 )
 
 func main() {
@@ -18,6 +20,7 @@ func main() {
 	subcmd := os.Args[1]
 	fs := flag.NewFlagSet(subcmd, flag.ExitOnError)
 	mode := fs.String("mode", "jit", "dotnet runtime mode: jit or aot")
+	manifestPath := fs.String("manifest", filepath.Join("examples", "counter-hybrid", "mydotnet.json"), "path to mydotnet.json")
 	project := fs.String("dotnet-proj", filepath.Join("examples", "counter-hybrid", "dotnet", "CounterApp", "CounterApp.csproj"), "path to .NET 11 csproj")
 	appPkg := fs.String("go-pkg", "./examples/counter-hybrid", "Go main package to build/run")
 	_ = fs.Parse(os.Args[2:])
@@ -28,6 +31,14 @@ func main() {
 	}
 
 	switch subcmd {
+	case "stage":
+		dest, err := mydotnet.StageManifest(*manifestPath, mydotnet.Mode(*mode))
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "mydotnet stage failed: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Printf("mydotnet stage (%s) -> %s\n", *mode, dest)
+
 	case "build":
 		if err := buildDotNet(*mode, *project); err != nil {
 			fmt.Fprintf(os.Stderr, "mydotnet build failed: %v\n", err)
@@ -92,8 +103,9 @@ func runCmd(name string, args ...string) error {
 }
 
 func usage() {
-	fmt.Println("mydotnet - MyGo + .NET 11 hybrid toolchain (Phase 1 CLI)")
+	fmt.Println("mydotnet - MyGo + .NET 11 helper CLI")
 	fmt.Println("Usage:")
+	fmt.Println("  mydotnet stage --manifest <mydotnet.json> --mode aot|jit  # Stage artifacts into resources/<os>-<arch>/ for `mygo build`")
 	fmt.Println("  mydotnet build --mode jit|aot [--dotnet-proj <csproj>] [--go-pkg <pkg>]")
 	fmt.Println("  mydotnet run   --mode jit|aot [--dotnet-proj <csproj>] [--go-pkg <pkg>]")
 }

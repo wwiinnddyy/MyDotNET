@@ -187,10 +187,15 @@ $env:MYDOTNET_TEST_MODE="aot"; go test -v -count=1 ./examples/counter-hybrid/...
 - [x] **Go 本地托管表单控件与主题**：`TextInput`（0 延迟 Go 本地 IME 托管 + `OnChange(string)`）、`Checkbox`（`OnChange(bool)`）、`Divider`、`Badge` 与 `UiTheme`
 - [x] `.NET 11 JIT`（0.13s）与 `.NET 11 Native AOT`（0.04s）双模式端到端验证通过
 
-### Phase 2B+ — 后续规划
+### Phase 2B — MyGo 构建与打包流深度集成（已完成）
+- [x] 声明式 `mydotnet.json` + `//go:embed` + `mydotnet.LoadManifest`（零硬编码产物路径，保持 `mygo` 上游零修改）
+- [x] 开发期时间戳增量 **AutoBuild**（改动 `.cs`/`.csproj` 后自动触发 `dotnet build` / `dotnet publish`）
+- [x] `mydotnet.StageManifest` 与 `cmd/mydotnet stage`：将 `.NET 11` 产物增量同步到 `resources/<goos>-<goarch>/mydotnet/<name>/`，与 `mygo build` 零配置自动打包对齐
+
+### Phase 2C+ — 后续规划
 - [ ] **异步与流式 RPC**：Roslyn Source Generator + Go AST 双向生成 `Task<T>` 与 `IAsyncEnumerable<T>` / Go Channel 绑定
 - [ ] **高级 GPU 交互原语**：声明式 120fps GPU 动画与虚拟化大列表
-- [ ] **跨平台与极致 DX**：macOS / Linux 加载器（`dlopen` / `libhostfxr`）、C# 热重载与 Rider/VS 联合调试、以及 `mygo-plugin.json` 原生插件集成
+- [ ] **跨平台与极致 DX**：macOS / Linux 加载器（`dlopen` / `libhostfxr`）、C# 热重载与 Rider/VS 联合调试
 
 ---
 

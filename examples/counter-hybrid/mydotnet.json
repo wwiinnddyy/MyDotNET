@@ -1,0 +1,8 @@
+{
+  "name": "CounterApp",
+  "project": "./dotnet/CounterApp/CounterApp.csproj",
+  "entry": "CounterApp.NativeEntry, CounterApp",
+  "devMode": "jit",
+  "releaseMode": "aot",
+  "targetFramework": "net11.0"
+}

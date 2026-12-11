@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -18,25 +19,10 @@ func TestHybridEndToEnd(t *testing.T) {
 		mode = "jit"
 	}
 
-	var opts mydotnet.Options
-	if mode == "aot" {
-		opts = mydotnet.Options{
-			Mode:    mydotnet.ModeAOT,
-			AOTPath: filepath.Join("dotnet", "CounterApp", "bin", "Release", "net11.0", "win-x64", "publish", "CounterApp.dll"),
-		}
-	} else {
-		jitDir := filepath.Join("dotnet", "CounterApp", "bin", "Debug", "net11.0")
-		opts = mydotnet.Options{
-			Mode:              mydotnet.ModeJIT,
-			RuntimeConfigPath: filepath.Join(jitDir, "CounterApp.runtimeconfig.json"),
-			AssemblyPath:      filepath.Join(jitDir, "CounterApp.dll"),
-			EntryTypeName:     "CounterApp.NativeEntry, CounterApp",
-		}
-	}
-
-	rt, err := mydotnet.Load(opts)
+	// Load directly via embedded mydotnet.json (zero hardcoded paths + incremental AutoBuild)
+	rt, err := mydotnet.LoadManifest(manifest, mydotnet.WithMode(mydotnet.Mode(mode)))
 	if err != nil {
-		t.Fatalf("mydotnet.Load(%s): %v", mode, err)
+		t.Fatalf("mydotnet.LoadManifest(%s): %v", mode, err)
 	}
 
 	// 1. Register Go service callable from C#
@@ -79,14 +65,14 @@ func TestHybridEndToEnd(t *testing.T) {
 		t.Fatalf("DispatchEventsRaw(increment): %v", err)
 	}
 	// 6. Simulate IME TextInput change (string handlerId = 0)
-	if err := rt.DispatchEventsRaw(1, stringChangeEventBytes(0, "MyDotNET Phase 2")); err != nil {
+	if err := rt.DispatchEventsRaw(1, stringChangeEventBytes(0, "MyDotNET Phase 2B")); err != nil {
 		t.Fatalf("DispatchEventsRaw(text-input): %v", err)
 	}
 	buf3, rebuilt3, err := rt.RenderRaw(1, false)
 	if err != nil || !rebuilt3 {
 		t.Fatalf("expected rebuild after Count++ & Note change, got rebuilt=%v err=%v", rebuilt3, err)
 	}
-	if !bytes.Contains(buf3, []byte("count=1;note=MyDotNET Phase 2")) {
+	if !bytes.Contains(buf3, []byte("count=1;note=MyDotNET Phase 2B")) {
 		t.Fatalf("expected updated GoSlot props with count=1 and new note")
 	}
 
@@ -101,12 +87,12 @@ func TestHybridEndToEnd(t *testing.T) {
 	if err != nil || !rebuilt4 {
 		t.Fatalf("expected rebuild after GoReply update, got rebuilt=%v err=%v", rebuilt4, err)
 	}
-	wantReply := "Go backend replied to [hello-from-csharp:1:MyDotNET Phase 2]"
+	wantReply := "Go backend replied to [hello-from-csharp:1:MyDotNET Phase 2B]"
 	if !bytes.Contains(buf4, []byte(wantReply)) {
 		t.Fatalf("expected updated UI command buffer to contain %q", wantReply)
 	}
 
-	// 8. Verify rt.Mount replays all generated widgets (Badge, Divider, TextInput, Checkbox, GoSlot) onto real mygo/ui Tester
+	// 8. Verify rt.Mount replays all generated widgets onto real mygo/ui Tester
 	var slotProps string
 	rt.Slot("go-badge", func(c *ui.Context, props string) {
 		slotProps = props
@@ -117,8 +103,8 @@ func TestHybridEndToEnd(t *testing.T) {
 		rt.Mount(c, 1)
 	}, 460, 420)
 	tester.Frame()
-	if slotProps != "count=1;note=MyDotNET Phase 2" {
-		t.Fatalf("expected GoSlot to render with props %q, got %q", "count=1;note=MyDotNET Phase 2", slotProps)
+	if slotProps != "count=1;note=MyDotNET Phase 2B" {
+		t.Fatalf("expected GoSlot to render with props %q, got %q", "count=1;note=MyDotNET Phase 2B", slotProps)
 	}
 
 	// 9. Toggle Checkbox (bool handlerId = 0 -> false) -> GoSlot should hide
@@ -129,6 +115,21 @@ func TestHybridEndToEnd(t *testing.T) {
 	if err != nil || !rebuilt5 || !bytes.Contains(buf5, []byte("Go Native Slot hidden")) {
 		t.Fatalf("expected GoSlot to hide after checkbox toggled off")
 	}
+}
+
+func TestStageManifestLayout(t *testing.T) {
+	if os.Getenv("MYDOTNET_TEST_STAGE") != "1" {
+		t.Skip("set MYDOTNET_TEST_STAGE=1 to verify staging into resources/<os>-<arch>/")
+	}
+	dest, err := mydotnet.StageManifest("mydotnet.json", mydotnet.ModeAOT)
+	if err != nil {
+		t.Fatalf("StageManifest(aot): %v", err)
+	}
+	wantSuffix := filepath.Join("resources", runtime.GOOS+"-"+runtime.GOARCH, "mydotnet", "CounterApp")
+	if !strings.HasSuffix(dest, wantSuffix) {
+		t.Fatalf("expected staged path suffix %q, got %q", wantSuffix, dest)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll("resources") })
 }
 
 func clickEventBytes(handlerID uint32) []byte {

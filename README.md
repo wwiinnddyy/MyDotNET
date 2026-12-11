@@ -187,10 +187,15 @@ Full design decisions and backlog are maintained in [docs/DESIGN.md](docs/DESIGN
 - [x] **Go-Hosted Form Controls & Theme**: `TextInput` (0-latency Go-hosted IME + `OnChange(string)`), `Checkbox` (`OnChange(bool)`), `Divider`, `Badge`, and `UiTheme`
 - [x] End-to-end verified in both `.NET 11 JIT` (0.13s) and `.NET 11 Native AOT` (0.04s)
 
-### Phase 2B+ — Upcoming
+### Phase 2B — MyGo Build & Packaging Integration (Completed)
+- [x] Declarative `mydotnet.json` + `//go:embed` + `mydotnet.LoadManifest` (zero hardcoded output paths)
+- [x] Dev-time incremental **AutoBuild** (auto-runs `dotnet build` / `dotnet publish` when `.cs`/`.csproj` sources change)
+- [x] `mydotnet.StageManifest` & `cmd/mydotnet stage`: stages `.NET 11` artifacts into `resources/<goos>-<goarch>/mydotnet/<name>/` for zero-config `mygo build` bundling
+
+### Phase 2C+ — Upcoming
 - [ ] **Async & Streaming RPC**: Roslyn Source Generator + Go AST codegen for `Task<T>` and `IAsyncEnumerable<T>` / Go channels
 - [ ] **Advanced GPU Primitives**: Declarative 120fps GPU animations and virtualized large lists
-- [ ] **Cross-Platform & DX**: macOS/Linux loaders (`dlopen` / `libhostfxr`), C# hot reload & Rider/VS attach-debugging, and `mygo-plugin.json` integration
+- [ ] **Cross-Platform & DX**: macOS/Linux loaders (`dlopen` / `libhostfxr`), C# hot reload & Rider/VS attach-debugging
 
 ---
 

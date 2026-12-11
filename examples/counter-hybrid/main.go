@@ -1,15 +1,18 @@
 package main
 
 import (
+	_ "embed"
 	"flag"
 	"fmt"
 	"log"
-	"path/filepath"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	mydotnet "github.com/wwiinnddyy/MyDotNET"
 )
+
+//go:embed mydotnet.json
+var manifest []byte
 
 const (
 	serviceGoPing            uint32 = 1001
@@ -17,23 +20,17 @@ const (
 )
 
 func main() {
-	modeFlag := flag.String("mode", "jit", "dotnet runtime mode: jit or aot")
-	jitDir := flag.String("jit-dir", filepath.Join("examples", "counter-hybrid", "dotnet", "CounterApp", "bin", "Debug", "net11.0"), "directory containing JIT CounterApp.dll")
-	aotPath := flag.String("aot-path", filepath.Join("examples", "counter-hybrid", "dotnet", "CounterApp", "bin", "Release", "net11.0", "win-x64", "publish", "CounterApp.dll"), "path to Native AOT CounterApp.dll")
+	modeFlag := flag.String("mode", "", "optional override: jit or aot (defaults to mydotnet.json devMode/releaseMode)")
 	flag.Parse()
 
-	opts := mydotnet.Options{Mode: mydotnet.Mode(*modeFlag)}
-	if opts.Mode == mydotnet.ModeAOT {
-		opts.AOTPath = *aotPath
-	} else {
-		opts.RuntimeConfigPath = filepath.Join(*jitDir, "CounterApp.runtimeconfig.json")
-		opts.AssemblyPath = filepath.Join(*jitDir, "CounterApp.dll")
-		opts.EntryTypeName = "CounterApp.NativeEntry, CounterApp"
+	var opts []mydotnet.ManifestOption
+	if *modeFlag != "" {
+		opts = append(opts, mydotnet.WithMode(mydotnet.Mode(*modeFlag)))
 	}
 
-	rt, err := mydotnet.Load(opts)
+	rt, err := mydotnet.LoadManifest(manifest, opts...)
 	if err != nil {
-		log.Fatalf("load .NET runtime (%s): %v", opts.Mode, err)
+		log.Fatalf("load .NET runtime: %v", err)
 	}
 
 	// Register Go backend service callable from C# UI
@@ -47,7 +44,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("invoke .NET service: %v", err)
 	}
-	log.Printf("Connected to .NET backend: %s", mydotnet.DecodeString(infoBytes))
+	info := mydotnet.DecodeString(infoBytes)
+	log.Printf("Connected to .NET backend: %s", info)
 
 	// Register a native Go mygo/ui component embedded inside C#'s CounterView
 	rt.Slot("go-badge", func(c *ui.Context, props string) {
@@ -58,9 +56,9 @@ func main() {
 
 	mygo.App.WhenReady(func() {
 		mygo.NewWindow(mygo.WindowOptions{
-			Title:   fmt.Sprintf("MyDotNET Hybrid (%s)", opts.Mode),
+			Title:   fmt.Sprintf("MyDotNET Hybrid (%s)", info),
 			Width:   460,
-			Height:  340,
+			Height:  420,
 			Content: rt.View(1),
 		})
 	})
