@@ -7,7 +7,7 @@ import (
 	"unsafe"
 
 	"github.com/ebitengine/purego"
-	"mydotnet/host/loader"
+	"github.com/wwiinnddyy/MyDotNET/internal/loader"
 )
 
 // ServiceHandler handles a synchronous binary RPC call originating from .NET.

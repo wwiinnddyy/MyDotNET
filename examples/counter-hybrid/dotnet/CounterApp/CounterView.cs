@@ -14,17 +14,26 @@ public static class ServiceIds
 public partial class CounterView : ViewComponent
 {
     [State] private int _count;
+    [State] private string _note = "Hello MyGo + .NET 11";
+    [State] private bool _showBadge = true;
     [State] private string _goReply = "Click 'Ping Go' to call Go backend";
 
     private readonly string _modeLabel = RuntimeFeature.IsDynamicCodeSupported
-        ? ".NET 11 (JIT / CoreCLR)"
-        : ".NET 11 (Native AOT)";
+        ? ".NET 11 JIT"
+        : ".NET 11 Native AOT";
 
     public override ViewNode Build(ViewContext ctx) =>
         new Column
         {
-            new Text($"MyDotNET Hybrid • {_modeLabel}").FontSize(14).Bold(),
-            new Text($"{Count}").FontSize(56).Bold(),
+            new Row
+            {
+                new Text("MyDotNET Hybrid").FontSize(16).Bold(),
+                new Badge(_modeLabel),
+            }
+            .Gap(8),
+
+            new Text($"{Count}").FontSize(48).Bold(),
+
             new Row
             {
                 new Button("−", key: "decrement")
@@ -41,23 +50,38 @@ public partial class CounterView : ViewComponent
             }
             .Gap(8),
 
+            new Divider(),
+
+            // Go-hosted IME TextInput (auto-generated from mygo/ui)
+            new TextInput(Note, key: "note-input")
+                .Width(280)
+                .OnChange(v => Note = v),
+
+            // Bidirectional Checkbox (auto-generated from mygo/ui)
+            new Checkbox(ShowBadge, "Show Go Native Slot", key: "show-badge")
+                .OnChange(v => ShowBadge = v),
+
             new Button("Ping Go", key: "ping-go")
                 .OnClick(PingGoBackend),
 
-            new Text(GoReply).FontSize(12),
+            new Text(GoReply)
+                .FontSize(12)
+                .TextColor(ctx.Theme.TextMuted),
 
             // Embed a native Go mygo/ui component inside this C# UI tree
-            new GoSlot("go-badge", $"count={Count}"),
+            ShowBadge
+                ? new GoSlot("go-badge", $"count={Count};note={Note}")
+                : new Text("Go Native Slot hidden").FontSize(12).TextColor(ctx.Theme.TextMuted),
         }
         .Fill()
         .Center()
-        .Gap(14);
+        .Gap(12);
 
     private void PingGoBackend()
     {
         byte[] resp = MyDotNETRuntime.InvokeHost(ServiceIds.GoPing, buf =>
         {
-            buf.WriteString($"hello-from-csharp:{Count}");
+            buf.WriteString($"hello-from-csharp:{Count}:{Note}");
         });
         var reader = new BinaryPayloadReader(resp);
         GoReply = reader.ReadString();

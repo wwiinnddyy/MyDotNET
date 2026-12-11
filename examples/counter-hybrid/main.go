@@ -8,9 +8,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"mydotnet/host/abi"
-	"mydotnet/host/loader"
-	"mydotnet/host/uibridge"
+	mydotnet "github.com/wwiinnddyy/MyDotNET"
 )
 
 const (
@@ -24,36 +22,35 @@ func main() {
 	aotPath := flag.String("aot-path", filepath.Join("examples", "counter-hybrid", "dotnet", "CounterApp", "bin", "Release", "net11.0", "win-x64", "publish", "CounterApp.dll"), "path to Native AOT CounterApp.dll")
 	flag.Parse()
 
-	cfg := loader.Config{Mode: loader.Mode(*modeFlag)}
-	if cfg.Mode == loader.ModeAOT {
-		cfg.AOTPath = *aotPath
+	opts := mydotnet.Options{Mode: mydotnet.Mode(*modeFlag)}
+	if opts.Mode == mydotnet.ModeAOT {
+		opts.AOTPath = *aotPath
 	} else {
-		cfg.RuntimeConfigPath = filepath.Join(*jitDir, "CounterApp.runtimeconfig.json")
-		cfg.AssemblyPath = filepath.Join(*jitDir, "CounterApp.dll")
-		cfg.EntryTypeName = "CounterApp.NativeEntry, CounterApp"
+		opts.RuntimeConfigPath = filepath.Join(*jitDir, "CounterApp.runtimeconfig.json")
+		opts.AssemblyPath = filepath.Join(*jitDir, "CounterApp.dll")
+		opts.EntryTypeName = "CounterApp.NativeEntry, CounterApp"
 	}
 
-	host, err := abi.NewHost(cfg)
+	rt, err := mydotnet.Load(opts)
 	if err != nil {
-		log.Fatalf("load .NET host (%s): %v", cfg.Mode, err)
+		log.Fatalf("load .NET runtime (%s): %v", opts.Mode, err)
 	}
 
 	// Register Go backend service callable from C# UI
-	host.RegisterService(serviceGoPing, func(req []byte) ([]byte, error) {
-		msg := abi.DecodeString(req)
-		return abi.EncodeString("Go backend replied to [" + msg + "]"), nil
+	rt.Handle(serviceGoPing, func(req []byte) ([]byte, error) {
+		msg := mydotnet.DecodeString(req)
+		return mydotnet.EncodeString("Go backend replied to [" + msg + "]"), nil
 	})
 
 	// Call .NET backend service from Go
-	infoBytes, err := host.Invoke(serviceDotNetRuntimeInfo, nil)
+	infoBytes, err := rt.Invoke(serviceDotNetRuntimeInfo, nil)
 	if err != nil {
 		log.Fatalf("invoke .NET service: %v", err)
 	}
-	log.Printf("Connected to .NET backend: %s", abi.DecodeString(infoBytes))
+	log.Printf("Connected to .NET backend: %s", mydotnet.DecodeString(infoBytes))
 
-	bridge := uibridge.NewBridge(host)
 	// Register a native Go mygo/ui component embedded inside C#'s CounterView
-	bridge.RegisterGoSlot("go-badge", func(c *ui.Context, props string) {
+	rt.Slot("go-badge", func(c *ui.Context, props string) {
 		ui.Row(c).Gap(6).Children(func() {
 			ui.Text(c, fmt.Sprintf("[Go Native Slot] %s", props)).FontSize(12).Bold()
 		})
@@ -61,10 +58,10 @@ func main() {
 
 	mygo.App.WhenReady(func() {
 		mygo.NewWindow(mygo.WindowOptions{
-			Title:   fmt.Sprintf("MyDotNET Hybrid (%s)", cfg.Mode),
+			Title:   fmt.Sprintf("MyDotNET Hybrid (%s)", opts.Mode),
 			Width:   460,
 			Height:  340,
-			Content: bridge.View(1),
+			Content: rt.View(1),
 		})
 	})
 	if err := mygo.App.Run(); err != nil {

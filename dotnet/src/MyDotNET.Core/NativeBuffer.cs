@@ -56,6 +56,11 @@ public sealed unsafe class NativeBuffer : IDisposable
         _length += 4;
     }
 
+    public void PatchInt32(int offset, int value)
+    {
+        MemoryMarshal.Write(new Span<byte>(_ptr + offset, 4), in value);
+    }
+
     public void WriteSingle(float value)
     {
         EnsureCapacity(4);

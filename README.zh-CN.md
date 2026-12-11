@@ -181,12 +181,16 @@ $env:MYDOTNET_TEST_MODE="aot"; go test -v -count=1 ./examples/counter-hybrid/...
 - [x] 极简 `cmd/mydotnet` CLI（支持 `build` / `run` 一键切换 `--mode jit|aot`）
 - [x] 双语混编 Counter 示例与双模式端到端测试（`examples/counter-hybrid`）
 
-### Phase 2+ — 后续规划
-- [ ] **Go AST 全量 UI 绑定生成器**：自动扫描 `mygo/ui` 生成全量 C# UI SDK 与 Go 解码器
-- [ ] **高频原生交互原语**：Go 本地托管 IME 文本输入（版本号同步）、声明式 120fps GPU 动画、虚拟化大列表
+### Phase 2A — 标准 MyGo 库形态与全自动 UI 绑定生成器（已完成）
+- [x] 标准 Go 库形态收拢（`github.com/wwiinnddyy/MyDotNET` 简洁根包 API + `internal/` 封装）
+- [x] **Go AST UI 绑定生成器（`cmd/uigen`）**：自动扫描 `mygo/ui` 生成 **50 个原生组件**、**223 个样式/布局修饰符** 与 **15 个强类型枚举**（同步产出 `UiGenerated.g.cs` 与 `replay_gen.go`）
+- [x] **Go 本地托管表单控件与主题**：`TextInput`（0 延迟 Go 本地 IME 托管 + `OnChange(string)`）、`Checkbox`（`OnChange(bool)`）、`Divider`、`Badge` 与 `UiTheme`
+- [x] `.NET 11 JIT`（0.13s）与 `.NET 11 Native AOT`（0.04s）双模式端到端验证通过
+
+### Phase 2B+ — 后续规划
 - [ ] **异步与流式 RPC**：Roslyn Source Generator + Go AST 双向生成 `Task<T>` 与 `IAsyncEnumerable<T>` / Go Channel 绑定
-- [ ] **纯 C# 零 Go 样板模式**：工具链自动生成极薄 Go 宿主壳，让纯 .NET 开发者零 Go 代码起步
-- [ ] **跨平台与极致 DX**：macOS / Linux 加载器、C# 热重载与 Rider/VS 联合调试、多平台桌面打包分发
+- [ ] **高级 GPU 交互原语**：声明式 120fps GPU 动画与虚拟化大列表
+- [ ] **跨平台与极致 DX**：macOS / Linux 加载器（`dlopen` / `libhostfxr`）、C# 热重载与 Rider/VS 联合调试、以及 `mygo-plugin.json` 原生插件集成
 
 ---
 

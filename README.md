@@ -181,12 +181,16 @@ Full design decisions and backlog are maintained in [docs/DESIGN.md](docs/DESIGN
 - [x] Minimal `cmd/mydotnet` CLI (`build` / `run` with `--mode jit|aot`)
 - [x] End-to-end verified hybrid example (`examples/counter-hybrid`)
 
-### Phase 2+ — Upcoming
-- [ ] **Go AST UI Binding Generator**: Automatically scan `mygo/ui` to generate full C# UI SDK & Go command decoder
-- [ ] **High-Frequency Native Primitives**: Go-hosted IME/TextInput (revision-synced), declarative 120fps GPU animations, and virtualized lists
+### Phase 2A — Standard MyGo Library & Auto-Generated UI SDK (Completed)
+- [x] Standard pure-Go library entrypoint (`github.com/wwiinnddyy/MyDotNET` root package + `internal/` encapsulation)
+- [x] **Go AST UI Binding Generator (`cmd/uigen`)**: Scans `mygo/ui` to automatically generate **50 native widgets**, **223 modifiers**, and **15 strongly-typed enums** across C# (`UiGenerated.g.cs`) and Go (`replay_gen.go`)
+- [x] **Go-Hosted Form Controls & Theme**: `TextInput` (0-latency Go-hosted IME + `OnChange(string)`), `Checkbox` (`OnChange(bool)`), `Divider`, `Badge`, and `UiTheme`
+- [x] End-to-end verified in both `.NET 11 JIT` (0.13s) and `.NET 11 Native AOT` (0.04s)
+
+### Phase 2B+ — Upcoming
 - [ ] **Async & Streaming RPC**: Roslyn Source Generator + Go AST codegen for `Task<T>` and `IAsyncEnumerable<T>` / Go channels
-- [ ] **Pure C# Project Mode**: Auto-generated thin Go host shell so pure `.NET` developers need zero Go boilerplate
-- [ ] **Cross-Platform & DX**: macOS/Linux loaders, C# hot reload & Rider/VS attach-debugging, and desktop packaging
+- [ ] **Advanced GPU Primitives**: Declarative 120fps GPU animations and virtualized large lists
+- [ ] **Cross-Platform & DX**: macOS/Linux loaders (`dlopen` / `libhostfxr`), C# hot reload & Rider/VS attach-debugging, and `mygo-plugin.json` integration
 
 ---
 

@@ -8,7 +8,7 @@
 
 | 维度 | 决策结果 | 说明 |
 | --- | --- | --- |
-| **项目名称** | `MyDotNET` | 将 MyGo 与 .NET 结合的跨语言桌面应用开发工具链 + 运行时框架 |
+| **项目定位** | **MyGo 的官方风格扩展库** | 独立仓库 `github.com/wwiinnddyy/MyDotNET`，对外暴露极简根包 `package mydotnet`，深度融入 MyGo 应用，不另起平行框架 |
 | **仓库与落盘** | `c:\git\mygo!!!!!\mydotnet` | 独立仓库，与 `mygo` 同级，文档落在 `docs/DESIGN.md` |
 | **前端渲染** | **强制 MyGo Native GPU UI**（`mygo/ui`） | 不走 Electron / WebView 路线 |
 | **语言分工** | **方案 C：对等双语** | Go 既可写 UI 也可写后端；C# 既可写 UI 也可写后端 |
@@ -99,3 +99,8 @@ c:\git\mygo!!!!!\mydotnet\
 - **2026-12-11**：完成 Phase 1（MVP）垂直切片全链路落地并通过双模式端到端验证：
   - **JIT 模式**（`hostfxr` + `.NET 11.0.1` CoreCLR）：`TestHybridEndToEnd` 通过（0.11s）。
   - **Native AOT 模式**（`.NET 11.0.1` 原生共享库 `CounterApp.dll`，仅 **1.03 MB**）：`TestHybridEndToEnd` 通过（0.02s）。
+- **2026-12-11**：完成 **Phase 2A** 落地并通过双模式端到端验证：
+  - 库形态重构：规范 module 为 `github.com/wwiinnddyy/MyDotNET`，对外暴露简洁根包 `mydotnet.go`（`Load`/`Handle`/`Invoke`/`Slot`/`View`/`Mount`），内部细节迁至 `internal/`。
+  - Go AST 绑定生成器 `cmd/uigen`：扫描 `mygo/ui` 自动生成 **50 个原生组件**、**223 个样式/布局修饰符**、**15 个强类型枚举**（`UiGenerated.g.cs` + `replay_gen.go`）。
+  - Go 侧本地表单状态表 + 受控回调：打通 `TextInput`（IME 本地托管 `OnChange(string)`）、`Checkbox`（`OnChange(bool)`）、`Divider`、`Badge` 与 `UiTheme`。
+  - **JIT**（0.13s）与 **Native AOT**（0.04s）端到端测试均 0 警告 0 错误通过。

@@ -1,4 +1,4 @@
-module mydotnet
+module github.com/wwiinnddyy/MyDotNET
 
 go 1.27.3
 

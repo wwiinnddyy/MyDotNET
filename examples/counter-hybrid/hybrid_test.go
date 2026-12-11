@@ -9,9 +9,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"mydotnet/host/abi"
-	"mydotnet/host/loader"
-	"mydotnet/host/uibridge"
+	mydotnet "github.com/wwiinnddyy/MyDotNET"
 )
 
 func TestHybridEndToEnd(t *testing.T) {
@@ -20,41 +18,41 @@ func TestHybridEndToEnd(t *testing.T) {
 		mode = "jit"
 	}
 
-	var cfg loader.Config
+	var opts mydotnet.Options
 	if mode == "aot" {
-		cfg = loader.Config{
-			Mode:    loader.ModeAOT,
+		opts = mydotnet.Options{
+			Mode:    mydotnet.ModeAOT,
 			AOTPath: filepath.Join("dotnet", "CounterApp", "bin", "Release", "net11.0", "win-x64", "publish", "CounterApp.dll"),
 		}
 	} else {
 		jitDir := filepath.Join("dotnet", "CounterApp", "bin", "Debug", "net11.0")
-		cfg = loader.Config{
-			Mode:              loader.ModeJIT,
+		opts = mydotnet.Options{
+			Mode:              mydotnet.ModeJIT,
 			RuntimeConfigPath: filepath.Join(jitDir, "CounterApp.runtimeconfig.json"),
 			AssemblyPath:      filepath.Join(jitDir, "CounterApp.dll"),
 			EntryTypeName:     "CounterApp.NativeEntry, CounterApp",
 		}
 	}
 
-	host, err := abi.NewHost(cfg)
+	rt, err := mydotnet.Load(opts)
 	if err != nil {
-		t.Fatalf("NewHost(%s): %v", mode, err)
+		t.Fatalf("mydotnet.Load(%s): %v", mode, err)
 	}
 
 	// 1. Register Go service callable from C#
 	var goCalled bool
-	host.RegisterService(serviceGoPing, func(req []byte) ([]byte, error) {
+	rt.Handle(serviceGoPing, func(req []byte) ([]byte, error) {
 		goCalled = true
-		msg := abi.DecodeString(req)
-		return abi.EncodeString("Go backend replied to [" + msg + "]"), nil
+		msg := mydotnet.DecodeString(req)
+		return mydotnet.EncodeString("Go backend replied to [" + msg + "]"), nil
 	})
 
 	// 2. Call .NET service from Go and verify runtime mode
-	infoBytes, err := host.Invoke(serviceDotNetRuntimeInfo, nil)
+	infoBytes, err := rt.Invoke(serviceDotNetRuntimeInfo, nil)
 	if err != nil {
 		t.Fatalf("Invoke(.NET runtime info): %v", err)
 	}
-	info := abi.DecodeString(infoBytes)
+	info := mydotnet.DecodeString(infoBytes)
 	t.Logf("DotNet runtime info: %s", info)
 	wantPrefix := strings.ToUpper(mode) + "|"
 	if !strings.HasPrefix(info, wantPrefix) {
@@ -62,68 +60,99 @@ func TestHybridEndToEnd(t *testing.T) {
 	}
 
 	// 3. First render: dirty -> must rebuild Command Buffer
-	buf1, rebuilt1, err := host.Render(1, false)
+	buf1, rebuilt1, err := rt.RenderRaw(1, false)
 	if err != nil || !rebuilt1 || len(buf1) == 0 {
-		t.Fatalf("first Render failed: rebuilt=%v len=%d err=%v", rebuilt1, len(buf1), err)
+		t.Fatalf("first RenderRaw failed: rebuilt=%v len=%d err=%v", rebuilt1, len(buf1), err)
 	}
-	if !bytes.Contains(buf1, []byte("count=0")) {
-		t.Fatalf("expected initial GoSlot props count=0 in command buffer")
+	if !bytes.Contains(buf1, []byte("count=0;note=Hello MyGo + .NET 11")) {
+		t.Fatalf("expected initial GoSlot props in command buffer")
 	}
 
-	// 4. Second render without state change: must NOT rebuild (zero FFI UI recompute)
-	_, rebuilt2, err := host.Render(1, false)
+	// 4. Second render without state change: must NOT rebuild
+	_, rebuilt2, err := rt.RenderRaw(1, false)
 	if err != nil || rebuilt2 {
 		t.Fatalf("expected clean frame not to rebuild, got rebuilt=%v err=%v", rebuilt2, err)
 	}
 
-	// 5. Simulate clicking Increment button (handlerId = 2: 0=decrement, 1=reset, 2=increment, 3=ping-go)
-	if err := host.DispatchEvents(1, clickEventBytes(2)); err != nil {
-		t.Fatalf("DispatchEvents(increment): %v", err)
+	// 5. Click Increment (click handlerId = 2)
+	if err := rt.DispatchEventsRaw(1, clickEventBytes(2)); err != nil {
+		t.Fatalf("DispatchEventsRaw(increment): %v", err)
 	}
-	buf3, rebuilt3, err := host.Render(1, false)
+	// 6. Simulate IME TextInput change (string handlerId = 0)
+	if err := rt.DispatchEventsRaw(1, stringChangeEventBytes(0, "MyDotNET Phase 2")); err != nil {
+		t.Fatalf("DispatchEventsRaw(text-input): %v", err)
+	}
+	buf3, rebuilt3, err := rt.RenderRaw(1, false)
 	if err != nil || !rebuilt3 {
-		t.Fatalf("expected rebuild after [State] Count++, got rebuilt=%v err=%v", rebuilt3, err)
+		t.Fatalf("expected rebuild after Count++ & Note change, got rebuilt=%v err=%v", rebuilt3, err)
 	}
-	if !bytes.Contains(buf3, []byte("count=1")) {
-		t.Fatalf("expected GoSlot props count=1 after increment")
+	if !bytes.Contains(buf3, []byte("count=1;note=MyDotNET Phase 2")) {
+		t.Fatalf("expected updated GoSlot props with count=1 and new note")
 	}
 
-	// 6. Simulate clicking 'Ping Go' button (handlerId = 3) -> C# calls Go backend -> updates [State] GoReply
-	if err := host.DispatchEvents(1, clickEventBytes(3)); err != nil {
-		t.Fatalf("DispatchEvents(ping-go): %v", err)
+	// 7. Click 'Ping Go' (click handlerId = 3) -> C# calls Go backend with updated Count & Note
+	if err := rt.DispatchEventsRaw(1, clickEventBytes(3)); err != nil {
+		t.Fatalf("DispatchEventsRaw(ping-go): %v", err)
 	}
 	if !goCalled {
 		t.Fatalf("expected C# Ping Go click to invoke Go backend service")
 	}
-	buf4, rebuilt4, err := host.Render(1, false)
+	buf4, rebuilt4, err := rt.RenderRaw(1, false)
 	if err != nil || !rebuilt4 {
 		t.Fatalf("expected rebuild after GoReply update, got rebuilt=%v err=%v", rebuilt4, err)
 	}
-	wantReply := "Go backend replied to [hello-from-csharp:1]"
+	wantReply := "Go backend replied to [hello-from-csharp:1:MyDotNET Phase 2]"
 	if !bytes.Contains(buf4, []byte(wantReply)) {
 		t.Fatalf("expected updated UI command buffer to contain %q", wantReply)
 	}
 
-	// 7. Verify uibridge replays Command Buffer + GoSlot onto real mygo/ui headless Tester
+	// 8. Verify rt.Mount replays all generated widgets (Badge, Divider, TextInput, Checkbox, GoSlot) onto real mygo/ui Tester
 	var slotProps string
-	bridge := uibridge.NewBridge(host)
-	bridge.RegisterGoSlot("go-badge", func(c *ui.Context, props string) {
+	rt.Slot("go-badge", func(c *ui.Context, props string) {
 		slotProps = props
 		ui.Text(c, "[Go Native Slot] "+props)
 	})
 
 	tester := ui.NewTester(func(c *ui.Context) {
-		bridge.RenderView(c, 1)
-	}, 460, 340)
+		rt.Mount(c, 1)
+	}, 460, 420)
 	tester.Frame()
-	if slotProps != "count=1" {
-		t.Fatalf("expected GoSlot to render with props %q, got %q", "count=1", slotProps)
+	if slotProps != "count=1;note=MyDotNET Phase 2" {
+		t.Fatalf("expected GoSlot to render with props %q, got %q", "count=1;note=MyDotNET Phase 2", slotProps)
+	}
+
+	// 9. Toggle Checkbox (bool handlerId = 0 -> false) -> GoSlot should hide
+	if err := rt.DispatchEventsRaw(1, boolChangeEventBytes(0, false)); err != nil {
+		t.Fatalf("DispatchEventsRaw(checkbox): %v", err)
+	}
+	buf5, rebuilt5, err := rt.RenderRaw(1, false)
+	if err != nil || !rebuilt5 || !bytes.Contains(buf5, []byte("Go Native Slot hidden")) {
+		t.Fatalf("expected GoSlot to hide after checkbox toggled off")
 	}
 }
 
 func clickEventBytes(handlerID uint32) []byte {
 	var b [5]byte
-	b[0] = 1 // EventClick
+	b[0] = 1
 	binary.LittleEndian.PutUint32(b[1:5], handlerID)
+	return b[:]
+}
+
+func stringChangeEventBytes(handlerID uint32, val string) []byte {
+	b := make([]byte, 9+len(val))
+	b[0] = 2
+	binary.LittleEndian.PutUint32(b[1:5], handlerID)
+	binary.LittleEndian.PutUint32(b[5:9], uint32(len(val)))
+	copy(b[9:], val)
+	return b
+}
+
+func boolChangeEventBytes(handlerID uint32, val bool) []byte {
+	var b [6]byte
+	b[0] = 3
+	binary.LittleEndian.PutUint32(b[1:5], handlerID)
+	if val {
+		b[5] = 1
+	}
 	return b[:]
 }
